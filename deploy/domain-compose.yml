@@ -1,0 +1,9 @@
+version: '2.4'
+services:
+  certbot:
+    image: certbot/dns-cloudflare:latest
+    volumes:
+      - ${TLS_STATE:?}/config:/etc/letsencrypt
+      - ${TLS_STATE:?}/work:/var/lib/letsencrypt
+      - ${TLS_STATE:?}/logs:/var/log/letsencrypt
+      - ${TLS_STATE:?}/secrets/cloudflare.ini:/run/cloudflare.ini:ro

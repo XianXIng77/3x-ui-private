@@ -8,3 +8,6 @@ pgdata
 x-ui/
 *.db
 *.dump
+
+ssl
+deploy/__pycache__
