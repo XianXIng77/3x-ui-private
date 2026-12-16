@@ -1,0 +1,70 @@
+# 3X-UI：宿主机 Nginx 反向代理模板，放在 http 上下文中，只加载一次。
+# 部署前替换所有双花括号占位符，保留 Nginx 的 $变量。
+# PANEL_DOMAIN：面板域名，不含协议和端口；TLS_CERT / TLS_KEY：宿主机证书链和私钥的绝对路径。
+# CONTAINER_IP：宿主机可访问的容器固定 IP；PANEL_PORT / SUB_PORT：容器内部端口（默认 2053 / 2096）。
+# SUB_PATH / CLASH_PATH：面板中两个不同的订阅路径，均含首尾斜杠，例如 /sub-example/，不含用户 ID。
+# 将渲染后的配置放入 /etc/nginx/conf.d/3x-ui.conf，先 nginx -t，通过后再重载。
+map $http_upgrade $xui_connection {
+    default upgrade;
+    '' close;
+}
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {{PANEL_DOMAIN}};
+    return 444;
+}
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name {{PANEL_DOMAIN}};
+    if ($host != {{PANEL_DOMAIN}}) { return 444; }
+    if ($ssl_server_name != {{PANEL_DOMAIN}}) { return 444; }
+    ssl_certificate {{TLS_CERT}};
+    ssl_certificate_key {{TLS_KEY}};
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 10m;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Cache-Control "no-store" always;
+    client_max_body_size 20m;
+
+    # 标准订阅。proxy_pass 不加末尾斜杠，保留完整请求路径。
+    location ^~ {{SUB_PATH}} {
+        proxy_pass http://{{CONTAINER_IP}}:{{SUB_PORT}};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_buffering off;
+    }
+    # Clash / Mihomo 专用订阅
+    location ^~ {{CLASH_PATH}} {
+        proxy_pass http://{{CONTAINER_IP}}:{{SUB_PORT}};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_buffering off;
+    }
+    # 管理面板及 WebSocket
+    location / {
+        proxy_pass http://{{CONTAINER_IP}}:{{PANEL_PORT}};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port 443;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $xui_connection;
+        proxy_buffering off;
+        proxy_read_timeout 600s;
+        proxy_send_timeout 600s;
+    }
+}
