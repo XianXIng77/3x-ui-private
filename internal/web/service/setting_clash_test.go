@@ -23,13 +23,17 @@ func TestValidateRegex(t *testing.T) {
 
 func TestSubscriptionAutoDetectDefaultsWithoutStoredRows(t *testing.T) {
 	setupSettingTestDB(t)
-	keys := []string{"subClashAutoDetect", "subClashUserAgentRegex", "subJsonAutoDetect", "subJsonAlwaysArray", "subJsonUserAgentRegex"}
+	keys := []string{"subClashEnable", "subClashAutoDetect", "subClashUserAgentRegex", "subJsonAutoDetect", "subJsonAlwaysArray", "subJsonUserAgentRegex"}
 	if err := database.GetDB().Where("key IN ?", keys).Delete(&model.Setting{}).Error; err != nil {
 		t.Fatal(err)
 	}
 
 	s := &SettingService{}
-	clashEnabled, err := s.GetSubClashAutoDetect()
+	clashEnabled, err := s.GetSubClashEnable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	clashAutoDetect, err := s.GetSubClashAutoDetect()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,8 +54,12 @@ func TestSubscriptionAutoDetectDefaultsWithoutStoredRows(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if clashEnabled || jsonEnabled || jsonAlwaysArray {
-		t.Fatalf("missing subscription flags must default off: clashAuto=%v jsonAuto=%v jsonAlwaysArray=%v", clashEnabled, jsonEnabled, jsonAlwaysArray)
+	if !clashEnabled || !clashAutoDetect || jsonEnabled || jsonAlwaysArray {
+		t.Fatalf("unexpected subscription defaults: clash=%v clashAuto=%v jsonAuto=%v jsonAlwaysArray=%v", clashEnabled, clashAutoDetect, jsonEnabled, jsonAlwaysArray)
+	}
+	defaults := s.GetFactoryDefaults()
+	if defaults["subClashEnable"] != "true" || defaults["subClashAutoDetect"] != "true" {
+		t.Fatal("factory defaults must enable Clash/Mihomo subscriptions and automatic detection")
 	}
 	if clashRegex != "" {
 		t.Fatalf("missing Clash regex = %q, want empty inherited value", clashRegex)
@@ -102,8 +110,8 @@ func TestUpdateAllSettingPersistsClashSubscriptionSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if settings.SubClashAutoDetect {
-		t.Fatal("subClashAutoDetect default = true, want false")
+	if !settings.SubClashEnable || !settings.SubClashAutoDetect {
+		t.Fatal("settings must default to Clash/Mihomo subscriptions and automatic detection enabled")
 	}
 	if settings.SubJsonAutoDetect {
 		t.Fatal("subJsonAutoDetect default = true, want false")
@@ -120,7 +128,7 @@ func TestUpdateAllSettingPersistsClashSubscriptionSettings(t *testing.T) {
 	if settings.SubClashUserAgentRegex != "" {
 		t.Fatalf("subClashUserAgentRegex = %q, want empty inherited value", settings.SubClashUserAgentRegex)
 	}
-	settings.SubClashAutoDetect = true
+	settings.SubClashAutoDetect = false
 	settings.SubClashUserAgentRegex = `(?i)^custom-clash/`
 	settings.SubJsonAutoDetect = true
 	settings.SubJsonAlwaysArray = true
@@ -128,7 +136,7 @@ func TestUpdateAllSettingPersistsClashSubscriptionSettings(t *testing.T) {
 	settings.SubJsonEnable = true
 	settings.SubJsonPath = "/json-custom/"
 	settings.SubJsonURI = "https://subscriptions.example.com/json-custom/"
-	settings.SubClashEnable = true
+	settings.SubClashEnable = false
 	settings.SubClashPath = "/clash-custom/"
 	settings.SubClashURI = "https://subscriptions.example.com/clash-custom/"
 	settings.SubClashEnableRouting = true
@@ -143,11 +151,19 @@ func TestUpdateAllSettingPersistsClashSubscriptionSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !got.SubClashEnable {
-		t.Fatal("subClashEnable = false, want true")
+	if got.SubClashEnable {
+		t.Fatal("subClashEnable = true, want saved false")
 	}
-	if !got.SubClashAutoDetect {
-		t.Fatal("subClashAutoDetect = false, want true")
+	if got.SubClashAutoDetect {
+		t.Fatal("subClashAutoDetect = true, want saved false")
+	}
+	clashEnabled, err := s.GetSubClashEnable()
+	if err != nil || clashEnabled {
+		t.Fatalf("runtime Clash subscription = %v, err=%v, want saved false", clashEnabled, err)
+	}
+	clashAutoDetect, err := s.GetSubClashAutoDetect()
+	if err != nil || clashAutoDetect {
+		t.Fatalf("runtime Clash auto-detect = %v, err=%v, want saved false", clashAutoDetect, err)
 	}
 	if !got.SubJsonAutoDetect {
 		t.Fatal("subJsonAutoDetect = false, want true")
