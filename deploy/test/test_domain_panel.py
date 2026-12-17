@@ -33,7 +33,9 @@ class DomainPanelTest(unittest.TestCase):
             enter(patch.object(os, 'fchmod', create=True))
         enter(patch.object(tls.shutil, 'which', return_value='/mock/tool'))
         enter(patch.object(tls, 'compose', return_value=['docker', 'compose']))
-        self.commands = enter(patch.object(tls.subprocess, 'run'))
+        self.commands = enter(patch.object(tls.subprocess, 'run',
+                                          return_value=Mock(returncode=0, stdout=b'')))
+        enter(patch.object(tls, '_quiet', return_value=0))
         self.info = dict(State=dict(Running=True), HostConfig=dict(PortBindings={'8443/tcp': [{}]}))
         enter(patch.object(tls, 'node_info', return_value=self.info))
         enter(patch.object(tls.socket, 'gethostbyname_ex', return_value=('', [], ['8.8.8.8'])))
@@ -130,7 +132,7 @@ class DomainPanelTest(unittest.TestCase):
                 verify.enter_context(patch.object(tls.os, 'readlink', side_effect=links.__getitem__))
             verify.enter_context(patch.object(tls, 'validate', return_value='e'*64))
             verify.enter_context(patch.object(tls, 'probe', return_value='e'*64))
-            self.assertTrue(tls.execute('--renew', tls.load_config()))
+            self.assertEqual(tls.execute('--renew', tls.load_config()), (True, ''))
         if os.name == 'nt':
             self.assertNotIn(stable, [call.args[0] for call in self.links.call_args_list])
             self.links.assert_any_call(domain_current, 'versions/'+('e'*64))
@@ -138,12 +140,15 @@ class DomainPanelTest(unittest.TestCase):
         self.assertEqual((stable/'fullchain.pem').read_bytes(), b'renewed-certificate')
         self.assertEqual((stable/'privkey.pem').read_bytes(), b'renewed-key')
 
-    def test_pending_without_handshake(self):
+    def test_unverified_port_completes_with_notice(self):
         self.info['State']['Running'] = False
         task = self.start(self.preview())
-        self.assertEqual(task['state'], 'pending', task)
-        self.assertNotIn('verify', task['done'])
+        self.assertEqual(task['state'], 'success', task)
+        self.assertIn('verify', task['done'])
         self.assertIn('dryRun', task['done'])
+        self.assertFalse(task['skipped'])
+        self.assertIn('安全组', task['error'])
+        self.assertIn('8443', task['error'])
 
     def test_snapshot_changed_or_overwrite_unconfirmed(self):
         plan = self.preview()

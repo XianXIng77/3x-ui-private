@@ -159,3 +159,49 @@ func TestBuildURLs_MalformedSubURIFallsBackToRequestBase(t *testing.T) {
 		t.Fatalf("clashURL = %q, want fallback to request base %q", clashURL, "http://sub.example.com:2096/clash/ABC")
 	}
 }
+
+// A configured subURI that only names scheme://host[:port] must get the
+// panel's generated subscription path appended, so an admin can configure
+// just their own domain instead of pasting the random path they cannot know.
+func TestBuildURLs_ConfiguredHostOnlyGetsGeneratedPath(t *testing.T) {
+	initSubDB(t)
+	s := &SubService{}
+	s.PrepareForRequest("sub.example.com")
+
+	database.GetDB().Exec(
+		"INSERT INTO settings (key, value) VALUES (?, ?)",
+		"subURI", "https://xui.example.com")
+	database.GetDB().Exec(
+		"INSERT INTO settings (key, value) VALUES (?, ?)",
+		"subClashURI", "https://xui.example.com/")
+
+	subURL, jsonURL, clashURL := s.BuildURLs("/u1kqon13pdjhalsy/", "/if9dw8hg4748km7x/", "/1rl0xx1hh7rj94d2/", "ABC")
+
+	if subURL != "https://xui.example.com/u1kqon13pdjhalsy/ABC" {
+		t.Fatalf("subURL = %q", subURL)
+	}
+	if jsonURL != "https://xui.example.com/if9dw8hg4748km7x/ABC" {
+		t.Fatalf("jsonURL = %q", jsonURL)
+	}
+	if clashURL != "https://xui.example.com/1rl0xx1hh7rj94d2/ABC" {
+		t.Fatalf("clashURL = %q", clashURL)
+	}
+}
+
+// A configured URI that already carries a path is still honored verbatim
+// (aside from the trailing slash), preserving reverse-proxy prefixes.
+func TestBuildURLs_ConfiguredFullPathIsPreserved(t *testing.T) {
+	initSubDB(t)
+	s := &SubService{}
+	s.PrepareForRequest("sub.example.com")
+
+	database.GetDB().Exec(
+		"INSERT INTO settings (key, value) VALUES (?, ?)",
+		"subURI", "https://example.com/custom-prefix/")
+
+	subURL, _, _ := s.BuildURLs("/u1kqon13pdjhalsy/", "/if9dw8hg4748km7x/", "/1rl0xx1hh7rj94d2/", "ABC")
+
+	if subURL != "https://example.com/custom-prefix/ABC" {
+		t.Fatalf("subURL = %q", subURL)
+	}
+}

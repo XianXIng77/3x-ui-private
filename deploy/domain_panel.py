@@ -95,9 +95,12 @@ def run(data, cfg, respond):
         # Acknowledge before starting slow work. The worker owns the lock and
         # continues after the panel closes the connection or restarts.
         respond(dict(tasks=tasks))
-        verified = tls.execute(None, cfg, panel=data, step=step)
+        verified, notice = tls.execute(None, cfg, panel=data, step=step)
         task['done']['dryRun'] = now()
-        task.update(state='success' if verified else 'pending', step='dryRun' if verified else 'verify')
+        # 端口/安全组/入站未就绪时只给提示，任务照样算完成（8/8 → 100%）
+        if notice:
+            task['error'] = notice
+        task.update(state='success', step='dryRun')
     except Exception as exc:
         task.update(state='failed', error=message(exc))
     save(tasks)

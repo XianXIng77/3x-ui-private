@@ -192,7 +192,11 @@ func (t *Tgbot) buildSubscriptionURLs(email string) (string, string, error) {
 	var subURL string
 	var subJsonURL string
 
-	// If pre-configured URIs are available, use them directly
+	// If pre-configured URIs are available, use them directly. A URI that
+	// only carries scheme://host[:port] receives the generated path here, so
+	// the bot links match the ones the subscription service serves.
+	subURI = service.ResolveSubURIBase(subURI, subPath)
+	subJsonURI = service.ResolveSubURIBase(subJsonURI, subJsonPath)
 	if subURI != "" {
 		if !strings.HasSuffix(subURI, "/") {
 			subURI = subURI + "/"

@@ -3548,7 +3548,7 @@ func (s *SubService) extractBaseFromURI(uri string) string {
 func (s *SubService) buildSingleURL(configuredURI, base, basePath, subId string) string {
 	var result string
 	if configuredURI != "" {
-		result = s.joinPathWithID(configuredURI, subId)
+		result = s.joinPathWithID(service.ResolveSubURIBase(configuredURI, basePath), subId)
 	} else {
 		result = s.joinPathWithID(base+basePath, subId)
 	}

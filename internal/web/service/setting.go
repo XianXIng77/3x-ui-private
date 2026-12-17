@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"reflect"
 	"regexp"
@@ -2231,6 +2232,51 @@ func (s *SettingService) BuildSubURIBase(host string) string {
 	return fmt.Sprintf("%s://%s:%d", scheme, subDomain, subPort)
 }
 
+// normalizeSubscriptionPath guarantees a leading and trailing slash so the
+// path can be concatenated with a subscription ID without double slashes.
+func normalizeSubscriptionPath(path string) string {
+	path = strings.TrimSpace(path)
+	if path == "" {
+		return "/"
+	}
+	if !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
+	if !strings.HasSuffix(path, "/") {
+		path += "/"
+	}
+	return path
+}
+
+// ResolveSubURIBase expands a configured subscription URI into the base that a
+// subscription ID is appended to. A URI that only names scheme://host[:port]
+// (no path) gets the panel's generated subscription path appended, so admins
+// can configure just their domain and still get the full, unguessable URL.
+// A URI that already carries a path (reverse-proxy prefix, or the full
+// generated path) is honored as-is, besides ensuring a trailing slash.
+func ResolveSubURIBase(configuredURI, path string) string {
+	uri := strings.TrimSpace(configuredURI)
+	if uri == "" {
+		return ""
+	}
+	u, err := url.Parse(uri)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return uri
+	}
+	// Leave URIs carrying a query/fragment untouched: they are not a plain
+	// base path and blindly appending segments would corrupt them.
+	if u.RawQuery != "" || u.Fragment != "" {
+		return uri
+	}
+	if strings.Trim(u.Path, "/") == "" {
+		return strings.TrimRight(uri, "/") + normalizeSubscriptionPath(path)
+	}
+	if !strings.HasSuffix(uri, "/") {
+		return uri + "/"
+	}
+	return uri
+}
+
 type PanelSubscriptionLinks struct {
 	Enable     bool
 	JSONEnable bool
@@ -2253,15 +2299,22 @@ func (s *SettingService) GetPanelSubscriptionLinks(host string) (PanelSubscripti
 	if links.JSONURI, err = s.GetSubJsonURI(); err != nil {
 		return links, err
 	}
-	if (links.Enable && links.URI == "") || (links.JSONEnable && links.JSONURI == "") {
+	if links.Enable {
 		base := s.BuildSubURIBase(host)
-		if links.Enable && links.URI == "" {
-			path, _ := s.GetSubPath()
+		path, _ := s.GetSubPath()
+		if links.URI == "" {
 			links.URI = base + path
+		} else {
+			links.URI = ResolveSubURIBase(links.URI, path)
 		}
-		if links.JSONEnable && links.JSONURI == "" {
-			path, _ := s.GetSubJsonPath()
+	}
+	if links.JSONEnable {
+		base := s.BuildSubURIBase(host)
+		path, _ := s.GetSubJsonPath()
+		if links.JSONURI == "" {
 			links.JSONURI = base + path
+		} else {
+			links.JSONURI = ResolveSubURIBase(links.JSONURI, path)
 		}
 	}
 	return links, nil
@@ -2308,9 +2361,13 @@ func (s *SettingService) GetDefaultSettings(host string) (any, error) {
 	result["subJsonEnable"] = links.JSONEnable
 	result["subURI"] = links.URI
 	result["subJsonURI"] = links.JSONURI
-	if result["subClashEnable"].(bool) && result["subClashURI"].(string) == "" {
+	if result["subClashEnable"].(bool) {
 		path, _ := s.GetSubClashPath()
-		result["subClashURI"] = s.BuildSubURIBase(host) + path
+		if uri, _ := result["subClashURI"].(string); uri == "" {
+			result["subClashURI"] = s.BuildSubURIBase(host) + path
+		} else {
+			result["subClashURI"] = ResolveSubURIBase(uri, path)
+		}
 	}
 	return result, nil
 }

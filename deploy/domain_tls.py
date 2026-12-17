@@ -111,6 +111,25 @@ def dns_plan(name, ip, token):
     return plan, apply
 
 
+def doh_resolves(name, ip):
+    """用 Cloudflare DoH 查询公网解析，绕开本机 resolver 的缓存延迟。"""
+    try:
+        conn = http.client.HTTPSConnection('cloudflare-dns.com', timeout=8)
+        try:
+            conn.request('GET', f'/dns-query?name={name}&type=A',
+                         headers={'Accept': 'application/dns-json'})
+            res = conn.getresponse()
+            if res.status != 200:
+                return False
+            data = json.loads(res.read())
+            table = {a.get('data') for a in data.get('Answer', []) if a.get('type') == 1}
+            return table == {ip}
+        finally:
+            conn.close()
+    except (OSError, ValueError, http.client.HTTPException):
+        return False
+
+
 def setup_dns(name, port, old, ip, token, panel=None, step=None):
     plan, apply = dns_plan(name, ip, token)
     if panel is None:
@@ -132,13 +151,15 @@ def setup_dns(name, port, old, ip, token, panel=None, step=None):
     atomic(CONF, json.dumps(cfg).encode())
     if step:
         step('resolve')
-    for _ in range(12):
+    for _ in range(36):
+        local = False
         try:
-            if set(socket.gethostbyname_ex(name)[2]) == {ip}:
-                print('DNS 解析通过')
-                return cfg
+            local = set(socket.gethostbyname_ex(name)[2]) == {ip}
         except socket.gaierror:
             pass
+        if local or doh_resolves(name, ip):
+            print('DNS 解析通过')
+            return cfg
         time.sleep(5)
     print('Cloudflare 已确认记录，本机 DNS 缓存尚未更新。DNS-01 不依赖 A 记录，稍后请再检查解析。')
     return cfg
@@ -214,7 +235,14 @@ def node_info():
     raise SetupError('找不到挂载本项目 cert 目录到 /root/cert 的 3x-ui 或 3xui_app 容器')
 
 
-def deploy(cfg, live, out, step=None):
+def deploy(cfg, live, out, step=None, strict=True):
+    """部署证书并尝试做 TLS 握手校验。
+
+    返回 (verified, notice)：verified 为 True 表示握手校验通过；未通过时
+    notice 说明卡在哪里（本机防火墙/云安全组/入站）供面板提示。
+    strict=True（命令行 --renew/--cert）仍按原样抛错，面板前置任务
+    (strict=False) 则把提示写入任务并照常走完 8 个步骤。
+    """
     name, port = cfg['domain'], cfg['port']
     expected = validate(name,live)
     # Keep existing per-domain paths valid. The fixed entry follows their
@@ -248,30 +276,54 @@ def deploy(cfg, live, out, step=None):
     print('证书文件已验证，容器内路径：/root/cert/current/{fullchain.pem,privkey.pem}')
     if step:
         step('verify')
+    # 先尝试放行本机防火墙；云安全组脚本改不了，只能提示。
+    opened, hint = open_local_port(port)
+    print(hint)
+    cloud = f'请在云服务器控制台安全组放行 TCP {port}'
     info = node_info()
     if not info['State']['Running'] or not (info['HostConfig'].get('PortBindings') or {}).get(f'{port}/tcp'):
-        print('节点未启动或端口尚未发布，跳过握手，不会启动/重启容器。配置入站后执行 --verify。')
-        return False
+        print('节点未启动或端口尚未发布，跳过握手，不会启动/重启容器。')
+        notice = (f'未能完成 TLS 握手校验：容器未运行或 Docker 未发布端口 {port}。'
+                  f'{hint}；{cloud}，并在 docker-compose.yml 的 3xui 服务加 ports: - "{port}:{port}"'
+                  f' 后执行 docker compose up -d。完成后再跑一次前置任务会自动校验。')
+        print(notice)
+        return False, notice
     end = time.monotonic()+120
+    listen_end = time.monotonic()+15
     errors = 0
+    silent = True
     while True:
         try:
             actual = probe('127.0.0.1',port,name)
+            silent = False
             if actual == expected:
                 print('TLS 握手、域名、信任链及 SHA-256 指纹校验通过')
-                return True
+                return True, ''
             errors = 0
         except ssl.SSLCertVerificationError:
+            silent = False
             errors += 1
         except OSError:
             errors = 0
+            # 本机端口连都连不上：说明容器内没有服务监听，继续等也不会通过
+            if silent and time.monotonic() >= listen_end:
+                break
         if time.monotonic() >= end:
-            if changed and old and errors >= 3:
-                run('openssl','x509','-in',out/old/'fullchain.pem','-checkend','0','-noout')
-                link(current,old)
-                raise SetupError('连续证书校验失败，已切回未过期的旧文件；请检查服务实际证书')
-            raise SetupError('120 秒内未确认新证书生效，未强制重启。检查节点监听和热加载，稍后执行 --verify')
+            break
         time.sleep(2)
+    if changed and old and errors >= 3:
+        run('openssl','x509','-in',out/old/'fullchain.pem','-checkend','0','-noout')
+        link(current,old)
+        raise SetupError('连续证书校验失败，已切回未过期的旧文件；请检查服务实际证书')
+    if strict:
+        raise SetupError('120 秒内未确认新证书生效，未强制重启。检查节点监听和热加载，稍后执行 --verify')
+    reason = (f'端口 {port} 本机尚无服务监听' if silent
+              else f'端口 {port} 上的服务未在 120 秒内切到新证书')
+    notice = (f'未能完成 TLS 握手校验（{reason}）。{hint}；{cloud}，'
+              f'并在面板创建 {port} 端口入站（证书 /root/cert/current/fullchain.pem，'
+              f'私钥 /root/cert/current/privkey.pem）。放行并建好入站后重新执行前置任务会自动校验。')
+    print(notice)
+    return False, notice
 
 
 def schedule():
@@ -319,12 +371,134 @@ def state_lock():
     return lock
 
 
+def _quiet(args, env=None):
+    return subprocess.run(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL, env=env).returncode
+
+
+def _cmd(args):
+    return subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True,
+                          text=True, timeout=15)
+
+
+def open_local_port(port):
+    """尝试放行宿主机防火墙端口，返回 (是否已放行, 说明)。
+
+    云安全组无凭据无法自动修改，放行不了时返回说明供提示用户。
+    """
+    try:
+        if shutil.which('ufw'):
+            status = _cmd(['ufw', 'status'])
+            if status.returncode == 0 and 'Status: active' in status.stdout:
+                if _quiet(['ufw', 'allow', f'{port}/tcp']) == 0:
+                    return True, f'已通过 ufw 放行 {port}/tcp'
+                return False, f'ufw 放行 {port}/tcp 失败，请手动放行本机防火墙'
+        if shutil.which('firewall-cmd'):
+            if _quiet(['firewall-cmd', '--state']) == 0:
+                ok = _quiet(['firewall-cmd', '--permanent', f'--add-port={port}/tcp']) == 0
+                if ok and _quiet(['firewall-cmd', '--reload']) == 0:
+                    return True, f'已通过 firewalld 放行 {port}/tcp'
+                return False, f'firewalld 放行 {port}/tcp 失败，请手动放行本机防火墙'
+        if shutil.which('iptables'):
+            rules = _cmd(['iptables', '-S', 'INPUT'])
+            if rules.returncode == 0:
+                policy = re.search(r'-P INPUT (?:DROP|REJECT)', rules.stdout)
+                allowed = re.search(r'-A INPUT .*--dport %d\b.*-j ACCEPT' % port, rules.stdout)
+                if policy and not allowed:
+                    return False, f'本机 iptables INPUT 默认拒绝且未放行 {port}/tcp，请手动放行'
+        return False, f'未检测到启用的本机防火墙（ufw/firewalld/iptables 限制规则），无需本机放行 {port}/tcp'
+    except Exception:
+        return False, f'无法检测或放行本机防火墙 {port}/tcp，请确认本机防火墙已放行'
+
+
+def package_manager():
+    for kind, exe in (('apt', 'apt-get'), ('dnf', 'dnf'), ('yum', 'yum'), ('apk', 'apk')):
+        if shutil.which(exe):
+            return kind
+    return None
+
+
+# 各发行版里同一能力的候选包名，按顺序尝试
+PACKAGES = {
+    'openssl': {'apt': ('openssl',), 'dnf': ('openssl',), 'yum': ('openssl',), 'apk': ('openssl',)},
+    'docker': {'apt': ('docker.io',), 'dnf': ('docker', 'moby-engine'), 'yum': ('docker',), 'apk': ('docker',)},
+    'compose': {'apt': ('docker-compose-plugin', 'docker-compose'),
+                'dnf': ('docker-compose-plugin', 'docker-compose'),
+                'yum': ('docker-compose-plugin', 'docker-compose'),
+                'apk': ('docker-cli-compose', 'docker-compose')},
+    'cron': {'apt': ('cron',), 'dnf': ('cronie',), 'yum': ('cronie',), 'apk': ('busybox',)},
+}
+
+
+def install_packages(names):
+    """用宿主机包管理器安装第一个可用候选包，失败时刷新索引重试一次。"""
+    pm = package_manager()
+    require(pm, '未找到受支持的包管理器，无法自动安装：' + '、'.join(names))
+    install = {'apt': ['apt-get', 'install', '-y', '-qq', '--no-install-recommends'],
+               'dnf': ['dnf', 'install', '-y', '-q'],
+               'yum': ['yum', 'install', '-y', '-q'],
+               'apk': ['apk', 'add', '--no-cache']}[pm]
+    refresh = {'apt': ['apt-get', 'update', '-qq'], 'dnf': ['dnf', 'makecache', '-q'],
+               'yum': ['yum', 'makecache', '-q'], 'apk': None}[pm]
+    env = dict(os.environ, DEBIAN_FRONTEND='noninteractive')
+    for attempt in (0, 1):
+        for candidate in names:
+            if _quiet(install + [candidate], env) == 0:
+                print('已自动安装：' + candidate)
+                return
+        if attempt == 0 and refresh:
+            _quiet(refresh, env)
+        else:
+            break
+    raise SetupError('自动安装失败，请手动安装：' + ' 或 '.join(names))
+
+
+def compose_ready():
+    if subprocess.run(['docker', 'compose', 'version'], capture_output=True).returncode == 0:
+        return True
+    return shutil.which('docker-compose') is not None
+
+
+def cron_unit():
+    for unit in ('cron', 'crond', 'cronie'):
+        if subprocess.run(['systemctl', 'is-active', '--quiet', unit]).returncode == 0:
+            return unit
+    return None
+
+
+def ensure_environment():
+    """环境步骤：缺什么就自动装什么，装不了的才报错。"""
+    require(shutil.which('systemctl'), '缺少 systemctl，请确认宿主机使用 systemd')
+    pm = package_manager()
+    for tool in ('openssl', 'docker'):
+        if shutil.which(tool):
+            continue
+        require(pm, '缺少 ' + tool + '，且未找到受支持的包管理器')
+        install_packages(PACKAGES[tool][pm])
+        require(shutil.which(tool), '无法安装 ' + tool + '，请手动安装')
+    if _quiet(['docker', 'info']) != 0:
+        _quiet(['systemctl', 'enable', '--now', 'docker'])
+        require(_quiet(['docker', 'info']) == 0, 'Docker 服务未运行且无法自动启动，请检查 docker 服务')
+    if not compose_ready():
+        require(pm, '缺少 Docker Compose，且未找到受支持的包管理器')
+        install_packages(PACKAGES['compose'][pm])
+        require(compose_ready(), '无法安装 Docker Compose，请手动安装')
+    if cron_unit() is None:
+        # 已安装但没起来的情况：先尝试直接启动
+        for unit in ('cron', 'crond', 'cronie'):
+            if _quiet(['systemctl', 'enable', '--now', unit]) == 0:
+                break
+        if cron_unit() is None:
+            require(pm, '缺少定时服务 cron，且未找到受支持的包管理器')
+            install_packages(PACKAGES['cron'][pm])
+            for unit in ('cron', 'crond', 'cronie'):
+                _quiet(['systemctl', 'enable', '--now', unit])
+        require(cron_unit() is not None, '无法安装或启动定时服务 cron，请手动安装')
+    run(*compose(), 'config', '-q')
+
+
 def execute(mode, cfg, panel=None, step=None):
-    for util in ('openssl','docker','systemctl'):
-        require(shutil.which(util), '缺少 '+util)
-    run('docker','info')
-    run(*compose(),'config','-q')
-    run('systemctl','is-active','--quiet','cron')
+    ensure_environment()
     info = node_info()
     port=cfg.get('port',8443)
     if panel is not None:
@@ -352,7 +526,7 @@ def execute(mode, cfg, panel=None, step=None):
         expected=validate(name,live)
         require(probe('127.0.0.1',port,name)==expected,'实际服务证书与 Certbot 最新证书不同')
         print('本机 TLS 握手及证书指纹一致')
-        return
+        return True, ''
     if step:
         step('issue')
     certbot(cfg, mode, panel)
@@ -362,13 +536,15 @@ def execute(mode, cfg, panel=None, step=None):
     if mode!='--renew': schedule()
     if step:
         step('deploy')
-    verified = deploy(cfg, live, out, step)
+    # 面板前置任务(strict=False)在端口未放行/未建入站时给出提示但仍走完 8 步；
+    # 命令行续期任务(strict=True)保持严格报错，避免静默漏报。
+    verified, notice = deploy(cfg, live, out, step, strict=panel is None)
     if step:
-        step('dryRun', skipped=not verified)
+        step('dryRun')
     if mode!='--renew':
         print('开始模拟续期，失败不影响已签发的正式证书')
         certbot(cfg,'--test-renew')
-    return verified
+    return verified, notice
 
 
 if __name__=='__main__':
