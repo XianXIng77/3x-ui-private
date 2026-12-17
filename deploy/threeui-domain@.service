@@ -1,0 +1,14 @@
+[Unit]
+Description=3X-UI domain setup request
+
+[Service]
+Type=exec
+ExecStart=/bin/bash /opt/3x-ui/deploy/setup-domain.sh --panel
+StandardInput=socket
+StandardOutput=null
+StandardError=null
+UMask=0077
+RuntimeMaxSec=30min
+TimeoutStopSec=15s
+NoNewPrivileges=yes
+PrivateTmp=yes

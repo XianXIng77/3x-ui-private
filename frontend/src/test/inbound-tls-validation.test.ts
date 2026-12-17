@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { InboundFormSchema, InboundStreamFormSchema } from '@/schemas/forms/inbound-form';
 import { TlsCertSchema, TlsStreamSettingsSchema } from '@/schemas/protocols/security';
-import { createTlsSettingsWithDefaultCert } from '@/lib/xray/inbound-tls-defaults';
+import { createHysteriaTlsSettingsWithDefaultCert } from '@/lib/xray/inbound-tls-defaults';
 import { formValuesToWirePayload } from '@/lib/xray/inbound-form-adapter';
 import { inboundFromDb } from '@/lib/xray/inbound-from-db';
 
@@ -24,8 +24,8 @@ function parseCertificates(certificates?: unknown[]) {
 }
 
 describe('inbound TLS certificate validation', () => {
-  it('rejects the empty certificate seeded by the TLS editor with a useful field error', () => {
-    const result = parseCertificates(createTlsSettingsWithDefaultCert().certificates as unknown[]);
+  it('reports the missing certificate path when both TLS file fields are cleared', () => {
+    const result = parseCertificates([{ useFile: true, certificateFile: '', keyFile: '' }]);
     expect(result.success).toBe(false);
     if (result.success) return;
     expect(result.error.issues[0]).toMatchObject({
@@ -124,12 +124,14 @@ describe('inbound TLS certificate validation', () => {
       network: 'hysteria',
       hysteriaSettings: {},
       security: 'tls',
-      tlsSettings: createTlsSettingsWithDefaultCert(),
+      tlsSettings: { certificates: [] },
     };
     expect(InboundStreamFormSchema.safeParse(stream).success).toBe(false);
     expect(
-      InboundStreamFormSchema.safeParse({ ...stream, tlsSettings: { certificates: [fileCert] } })
-        .success,
+      InboundStreamFormSchema.safeParse({
+        ...stream,
+        tlsSettings: createHysteriaTlsSettingsWithDefaultCert(),
+      }).success,
     ).toBe(true);
   });
 

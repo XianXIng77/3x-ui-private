@@ -50,3 +50,43 @@ and sends both listen flags so acme.sh saves them for renewal. External port
 `XUI_ACME_HTTP_PORT` selects another internal port. A local probe cannot verify
 the provider firewall or external forwarding; the CA validates each IP SAN.
 Failure never silently drops the configured IPv6 or deletes the prior certificate.
+
+## Node domain preflight service
+
+The inbounds page's **Preflight** button asks the Linux host to apply
+`deploy/setup-domain.sh` (Cloudflare DNS-01 + Let’s Encrypt, certificate
+deployment and a daily renewal check at 03:17 server time). On the host:
+
+```bash
+sudo bash /opt/3x-ui/deploy/install-domain-worker.sh
+```
+
+This installs `threeui-domain.socket` and `threeui-domain@.service`, which run
+`deploy/setup-domain.sh --panel` as root per request over
+`/run/threeui-domain/control.sock`. When the panel runs in Docker, mount that
+directory into the container read-only:
+
+```bash
+docker compose -f docker-compose.yml -f deploy/domain-panel.compose.yml up -d
+```
+
+The panel only accepts public standalone node subdomains (not the panel's own
+domain), checks the current Cloudflare record before asking for confirmation,
+and refuses to overwrite a changed record or proxied A record unless the full
+domain is retyped. The Cloudflare API token is stored by the host worker in
+`ssl/secrets/cloudflare.ini` for renewal; task history is kept in
+`ssl/preflight.json` without tokens or email. The panel process does not need
+DNS or certificate credentials itself.
+
+Preflight publishes the certificate chain and private key at
+`cert/current/fullchain.pem` and `cert/current/privkey.pem` in the project.
+In Docker these are available at `/root/cert/current/fullchain.pem` and
+`/root/cert/current/privkey.pem`, the default TLS paths in the inbound form.
+A relative symlink follows the domain's active certificate, so renewal updates
+both paths together. Existing per-domain paths continue to work, and the next
+preflight run or renewal creates the fixed paths for existing deployments.
+Git ignores the entire `cert/` and `ssl/` directories.
+
+The original interactive workflow (`sudo bash deploy/setup-domain.sh`,
+plus `--dns`, `--cert`, `--check`, `--verify`, `--renew`, `--test-renew`,
+`--status`) remains available on the host.

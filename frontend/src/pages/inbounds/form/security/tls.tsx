@@ -25,6 +25,10 @@ import { CipherSuitesSelect, selectTagRender } from '@/components/form';
 import DynamicEchHelper from '@/components/form/DynamicEchHelper';
 import { FormField } from '@/components/form/rhf';
 import {
+  PREFLIGHT_CERTIFICATE_FILE,
+  PREFLIGHT_PRIVATE_KEY_FILE,
+} from '@/lib/xray/inbound-tls-defaults';
+import {
   ALPN_OPTION,
   DOMAIN_STRATEGY_OPTION,
   TLS_VERSION_OPTION,
@@ -100,14 +104,16 @@ function CertRow({
           <FormField
             name={['streamSettings', 'tlsSettings', 'certificates', index, 'certificateFile']}
             label={t('pages.inbounds.publicKey')}
+            required
           >
-            <Input />
+            <Input placeholder={PREFLIGHT_CERTIFICATE_FILE} />
           </FormField>
           <FormField
             name={['streamSettings', 'tlsSettings', 'certificates', index, 'keyFile']}
             label={t('pages.inbounds.privatekey')}
+            required={usage !== 'verify'}
           >
-            <Input />
+            <Input placeholder={PREFLIGHT_PRIVATE_KEY_FILE} />
           </FormField>
           <Form.Item label=" ">
             <Space>
@@ -125,6 +131,7 @@ function CertRow({
           <FormField
             name={['streamSettings', 'tlsSettings', 'certificates', index, 'certificate']}
             label={t('pages.inbounds.publicKey')}
+            required
             transform={CERT_LINES_TRANSFORM}
           >
             <TextArea autoSize={{ minRows: 3, maxRows: 8 }} />
@@ -132,6 +139,7 @@ function CertRow({
           <FormField
             name={['streamSettings', 'tlsSettings', 'certificates', index, 'key']}
             label={t('pages.inbounds.privatekey')}
+            required={usage !== 'verify'}
             transform={CERT_LINES_TRANSFORM}
           >
             <TextArea autoSize={{ minRows: 3, maxRows: 8 }} />
@@ -336,7 +344,7 @@ export default function TlsForm({
     Boolean(cipherSuites) && Boolean(fingerprint) && fingerprint !== UTLS_FINGERPRINT.UTLS_UNSAFE;
   return (
     <>
-      <FormField name={['streamSettings', 'tlsSettings', 'serverName']} label="SNI">
+      <FormField name={['streamSettings', 'tlsSettings', 'serverName']} label="SNI" required>
         <Input placeholder={t('pages.inbounds.form.serverNameIndication')} />
       </FormField>
       <FormField

@@ -145,6 +145,9 @@ func bindInboundConfig(c *gin.Context, inbound *model.Inbound, fromNode bool) bo
 // initRouter initializes the routes for inbound-related operations.
 func (a *InboundController) initRouter(g *gin.RouterGroup) {
 	a.registerMoveRoutes(g)
+	g.GET("/preflight", preflightHandler("history", callPreflight))
+	g.POST("/preflight/preview", preflightHandler("preview", callPreflight))
+	g.POST("/preflight/start", preflightHandler("start", callPreflight))
 	g.GET("/list", a.getInbounds)
 	g.GET("/trafficSnapshot", a.getTrafficSnapshot)
 	g.GET("/list/slim", a.getInboundsSlim)

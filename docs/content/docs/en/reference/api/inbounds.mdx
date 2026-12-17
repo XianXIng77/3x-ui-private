@@ -17,6 +17,18 @@ _openapi:
         accepted on write.
       url: '#list-every-inbound-owned-by-the-authenticated-user-including-each-inbounds-clientstats-traffic-counters-settings-streamsettings-and-sniffing-are-returned-as-nested-json-objects-no-escaped-strings-legacy-callers-that-send-them-back-as-json-encoded-strings-are-still-accepted-on-write'
     - depth: 2
+      title: List the last 20 host DNS and certificate tasks, newest first, with
+        completed step timestamps.
+      url: '#list-the-last-20-host-dns-and-certificate-tasks-newest-first-with-completed-step-timestamps'
+    - depth: 2
+      title: Read the Cloudflare A record and return its digest, previous IP, proxy
+        flag and overwrite requirement.
+      url: '#read-the-cloudflare-a-record-and-return-its-digest-previous-ip-proxy-flag-and-overwrite-requirement'
+    - depth: 2
+      title: Start the confirmed domain setup on the Linux host and return the updated
+        task list.
+      url: '#start-the-confirmed-domain-setup-on-the-linux-host-and-return-the-updated-task-list'
+    - depth: 2
       title: Check a disabled inbound move and return the endpoints, client count and
         confirmation digest.
       url: '#check-a-disabled-inbound-move-and-return-the-endpoints-client-count-and-confirmation-digest'
@@ -220,6 +232,15 @@ _openapi:
           legacy callers that send them back as JSON-encoded strings are still
           accepted on write.
         id: list-every-inbound-owned-by-the-authenticated-user-including-each-inbounds-clientstats-traffic-counters-settings-streamsettings-and-sniffing-are-returned-as-nested-json-objects-no-escaped-strings-legacy-callers-that-send-them-back-as-json-encoded-strings-are-still-accepted-on-write
+      - content: List the last 20 host DNS and certificate tasks, newest first, with
+          completed step timestamps.
+        id: list-the-last-20-host-dns-and-certificate-tasks-newest-first-with-completed-step-timestamps
+      - content: Read the Cloudflare A record and return its digest, previous IP, proxy
+          flag and overwrite requirement.
+        id: read-the-cloudflare-a-record-and-return-its-digest-previous-ip-proxy-flag-and-overwrite-requirement
+      - content: Start the confirmed domain setup on the Linux host and return the
+          updated task list.
+        id: start-the-confirmed-domain-setup-on-the-linux-host-and-return-the-updated-task-list
       - content: Check a disabled inbound move and return the endpoints, client count
           and confirmation digest.
         id: check-a-disabled-inbound-move-and-return-the-endpoints-client-count-and-confirmation-digest
@@ -434,7 +455,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/inbounds/list","method":"get"},{"path":"/panel/api/inbounds/move/{id}/preview","method":"post"},{"path":"/panel/api/inbounds/move/{id}/reserve","method":"post"},{"path":"/panel/api/inbounds/move/{id}/status","method":"get"},{"path":"/panel/api/inbounds/move/operation/{operation}/start","method":"post"},{"path":"/panel/api/inbounds/move/operation/{operation}/cancel","method":"post"},{"path":"/panel/api/inbounds/move/operation/{operation}/recover","method":"post"},{"path":"/panel/api/inbounds/move/enroll/{id}","method":"post"},{"path":"/panel/api/inboundMovePeer/identity","method":"get"},{"path":"/panel/api/inboundMovePeer/enroll","method":"post"},{"path":"/panel/api/inboundMovePeer/preflight","method":"post"},{"path":"/panel/api/inboundMovePeer/reserve","method":"post"},{"path":"/panel/api/inboundMovePeer/apply","method":"post"},{"path":"/panel/api/inboundMovePeer/status","method":"post"},{"path":"/panel/api/inboundMovePeer/recoveryStatus","method":"post"},{"path":"/panel/api/inbounds/trafficSnapshot","method":"get"},{"path":"/panel/api/inbounds/list/slim","method":"get"},{"path":"/panel/api/inbounds/summary","method":"get"},{"path":"/panel/api/inbounds/catalog","method":"get"},{"path":"/panel/api/inbounds/options","method":"get"},{"path":"/panel/api/inbounds/amneziawgKernelReadiness","method":"get"},{"path":"/panel/api/inbounds/allLinks","method":"get"},{"path":"/panel/api/inbounds/get/{id}","method":"get"},{"path":"/panel/api/inbounds/{id}/info","method":"get"},{"path":"/panel/api/inbounds/{id}/clients","method":"get"},{"path":"/panel/api/inbounds/{id}/peerExport","method":"get"},{"path":"/panel/api/inbounds/add","method":"post"},{"path":"/panel/api/inbounds/del/{id}","method":"post"},{"path":"/panel/api/inbounds/bulkDel","method":"post"},{"path":"/panel/api/inbounds/update/{id}","method":"post"},{"path":"/panel/api/inbounds/checkTag","method":"post"},{"path":"/panel/api/inbounds/setEnable/{id}","method":"post"},{"path":"/panel/api/inbounds/{id}/guardedRemark","method":"post"},{"path":"/panel/api/inbounds/{id}/subSortIndex","method":"post"},{"path":"/panel/api/inbounds/{id}/resetTraffic","method":"post"},{"path":"/panel/api/inbounds/{id}/delAllClients","method":"post"},{"path":"/panel/api/inbounds/resetAllTraffics","method":"post"},{"path":"/panel/api/inbounds/import","method":"post"},{"path":"/panel/api/inbounds/pushClientTraffics","method":"post"},{"path":"/panel/api/inbounds/{id}/fallbacks","method":"get"},{"path":"/panel/api/inbounds/{id}/fallbacks","method":"post"}]} showTitle />
+      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/inbounds/list","method":"get"},{"path":"/panel/api/inbounds/preflight","method":"get"},{"path":"/panel/api/inbounds/preflight/preview","method":"post"},{"path":"/panel/api/inbounds/preflight/start","method":"post"},{"path":"/panel/api/inbounds/move/{id}/preview","method":"post"},{"path":"/panel/api/inbounds/move/{id}/reserve","method":"post"},{"path":"/panel/api/inbounds/move/{id}/status","method":"get"},{"path":"/panel/api/inbounds/move/operation/{operation}/start","method":"post"},{"path":"/panel/api/inbounds/move/operation/{operation}/cancel","method":"post"},{"path":"/panel/api/inbounds/move/operation/{operation}/recover","method":"post"},{"path":"/panel/api/inbounds/move/enroll/{id}","method":"post"},{"path":"/panel/api/inboundMovePeer/identity","method":"get"},{"path":"/panel/api/inboundMovePeer/enroll","method":"post"},{"path":"/panel/api/inboundMovePeer/preflight","method":"post"},{"path":"/panel/api/inboundMovePeer/reserve","method":"post"},{"path":"/panel/api/inboundMovePeer/apply","method":"post"},{"path":"/panel/api/inboundMovePeer/status","method":"post"},{"path":"/panel/api/inboundMovePeer/recoveryStatus","method":"post"},{"path":"/panel/api/inbounds/trafficSnapshot","method":"get"},{"path":"/panel/api/inbounds/list/slim","method":"get"},{"path":"/panel/api/inbounds/summary","method":"get"},{"path":"/panel/api/inbounds/catalog","method":"get"},{"path":"/panel/api/inbounds/options","method":"get"},{"path":"/panel/api/inbounds/amneziawgKernelReadiness","method":"get"},{"path":"/panel/api/inbounds/allLinks","method":"get"},{"path":"/panel/api/inbounds/get/{id}","method":"get"},{"path":"/panel/api/inbounds/{id}/info","method":"get"},{"path":"/panel/api/inbounds/{id}/clients","method":"get"},{"path":"/panel/api/inbounds/{id}/peerExport","method":"get"},{"path":"/panel/api/inbounds/add","method":"post"},{"path":"/panel/api/inbounds/del/{id}","method":"post"},{"path":"/panel/api/inbounds/bulkDel","method":"post"},{"path":"/panel/api/inbounds/update/{id}","method":"post"},{"path":"/panel/api/inbounds/checkTag","method":"post"},{"path":"/panel/api/inbounds/setEnable/{id}","method":"post"},{"path":"/panel/api/inbounds/{id}/guardedRemark","method":"post"},{"path":"/panel/api/inbounds/{id}/subSortIndex","method":"post"},{"path":"/panel/api/inbounds/{id}/resetTraffic","method":"post"},{"path":"/panel/api/inbounds/{id}/delAllClients","method":"post"},{"path":"/panel/api/inbounds/resetAllTraffics","method":"post"},{"path":"/panel/api/inbounds/import","method":"post"},{"path":"/panel/api/inbounds/pushClientTraffics","method":"post"},{"path":"/panel/api/inbounds/{id}/fallbacks","method":"get"},{"path":"/panel/api/inbounds/{id}/fallbacks","method":"post"}]} showTitle />
     </>
   );
 }

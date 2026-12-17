@@ -1,0 +1,211 @@
+.preflight-modal .ant-modal-body {
+  max-height: calc(100dvh - 180px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.preflight-line,
+.preflight-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.preflight-line {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+.preflight-footer {
+  justify-content: flex-end;
+}
+
+.preflight-footer .ant-btn-link {
+  margin-inline-end: auto;
+  padding-inline-start: 0;
+}
+
+.preflight-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(116px, 1fr);
+  gap: 0 16px;
+}
+
+.preflight-form .ant-alert {
+  margin-block-end: 18px;
+}
+
+.preflight-token-label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  white-space: normal;
+}
+
+.preflight-token-link {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.preflight-permissions {
+  font-size: 12px;
+  color: var(--ant-color-text-secondary);
+}
+
+/* Mask only the entered token, leaving the format example readable. */
+.preflight-token input:not(:placeholder-shown) {
+  -webkit-text-security: disc;
+}
+
+.preflight-form .ant-form-item {
+  margin-block-end: 16px;
+}
+
+.preflight-form > .ant-form-item:last-child {
+  margin-block-end: 4px;
+}
+
+.preflight-summary {
+  margin-block: 16px;
+  padding: 14px 16px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 20px;
+  border-radius: var(--ant-border-radius-lg);
+  background: var(--ant-color-fill-quaternary);
+}
+
+.preflight-summary dd {
+  font-weight: 500;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.preflight-summary dt,
+.preflight-summary del,
+.preflight-meta,
+.preflight-history .anticon-right,
+.preflight-details time,
+.preflight-note,
+.preflight-waiting {
+  color: var(--ant-color-text-secondary);
+}
+
+.preflight-overwrite {
+  display: grid;
+  gap: 6px;
+  margin-block: 14px;
+  color: var(--ant-color-warning-text);
+}
+
+.preflight-summary-block {
+  flex: 1;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.preflight-summary-block strong {
+  font-weight: 600;
+}
+
+.preflight-summary-block .ant-tag {
+  margin: 0;
+}
+
+.preflight-meta,
+.preflight-details time,
+.preflight-details li > :last-child {
+  font-size: 12px;
+}
+
+.preflight-meta {
+  margin-block-start: 4px;
+}
+
+.preflight-stage {
+  margin-block-start: 10px;
+  font-size: 13px;
+}
+
+.preflight-history button {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 14px 10px;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.preflight-history button + button {
+  border-block-start: 1px solid var(--ant-color-border-secondary);
+}
+
+.preflight-history button:hover,
+.preflight-history button:focus-visible {
+  background: var(--ant-color-fill-quaternary);
+}
+
+.preflight-history button:focus-visible {
+  outline: 2px solid var(--ant-color-primary);
+  outline-offset: -2px;
+}
+
+.preflight-details ol {
+  margin-block: 14px 10px;
+  padding: 10px 0 0;
+  border-block-start: 1px solid var(--ant-color-border-secondary);
+}
+
+.preflight-details li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 32px;
+  font-variant-numeric: tabular-nums;
+}
+
+.preflight-success .anticon {
+  color: var(--ant-color-success);
+}
+
+.preflight-details li.preflight-running {
+  color: var(--ant-color-text);
+  font-weight: 600;
+}
+
+.preflight-running .anticon {
+  color: var(--ant-color-primary);
+}
+
+.preflight-failed {
+  color: var(--ant-color-error-text);
+}
+
+.preflight-pending {
+  color: var(--ant-color-warning-text);
+}
+
+.preflight-note {
+  margin: 0;
+  font-size: 13px;
+}
+
+@media (max-width: 520px) {
+  .preflight-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .preflight-history button {
+    padding-inline: 4px;
+    gap: 10px;
+  }
+}

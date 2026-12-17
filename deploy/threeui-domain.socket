@@ -1,0 +1,13 @@
+[Unit]
+Description=3X-UI local DNS and certificate requests
+
+[Socket]
+ListenStream=/run/threeui-domain/control.sock
+DirectoryMode=0700
+SocketMode=0600
+Accept=yes
+MaxConnections=12
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

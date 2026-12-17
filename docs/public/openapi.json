@@ -8220,6 +8220,186 @@
         }
       }
     },
+    "/panel/api/inbounds/preflight": {
+      "get": {
+        "tags": [
+          "Inbounds"
+        ],
+        "summary": "List the last 20 host DNS and certificate tasks, newest first, with completed step timestamps.",
+        "operationId": "get_panel_api_inbounds_preflight",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/inbounds/preflight/preview": {
+      "post": {
+        "tags": [
+          "Inbounds"
+        ],
+        "summary": "Read the Cloudflare A record and return its digest, previous IP, proxy flag and overwrite requirement.",
+        "operationId": "post_panel_api_inbounds_preflight_preview",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "domain": {
+                    "type": "string",
+                    "description": ""
+                  },
+                  "port": {
+                    "type": "integer",
+                    "description": ""
+                  },
+                  "ip": {
+                    "type": "string",
+                    "description": ""
+                  },
+                  "token": {
+                    "type": "string",
+                    "description": "Cloudflare API token"
+                  },
+                  "email": {
+                    "type": "string",
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "domain",
+                  "port",
+                  "ip",
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/inbounds/preflight/start": {
+      "post": {
+        "tags": [
+          "Inbounds"
+        ],
+        "summary": "Start the confirmed domain setup on the Linux host and return the updated task list.",
+        "operationId": "post_panel_api_inbounds_preflight_start",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "domain": {
+                    "type": "string",
+                    "description": ""
+                  },
+                  "port": {
+                    "type": "integer",
+                    "description": ""
+                  },
+                  "ip": {
+                    "type": "string",
+                    "description": ""
+                  },
+                  "token": {
+                    "type": "string",
+                    "description": "Cloudflare API token"
+                  },
+                  "email": {
+                    "type": "string",
+                    "description": ""
+                  },
+                  "digest": {
+                    "type": "string",
+                    "description": "Record digest returned by preview"
+                  },
+                  "confirmed": {
+                    "type": "boolean",
+                    "description": "Confirm DNS changes and agree to Let’s Encrypt terms"
+                  },
+                  "confirmation": {
+                    "type": "string",
+                    "description": "Retype the full domain for overwrites"
+                  }
+                },
+                "required": [
+                  "domain",
+                  "port",
+                  "ip",
+                  "token",
+                  "digest",
+                  "confirmed"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/panel/api/inbounds/move/{id}/preview": {
       "post": {
         "tags": [

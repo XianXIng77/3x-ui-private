@@ -35,6 +35,7 @@ import { useInboundColumns } from './useInboundColumns';
 import { readInboundSort, writeInboundSort, type InboundSortState } from './sortState';
 import { buildHostRemarksByInboundId, formatHostRemarksLabel } from './helpers';
 import InboundStatsModal from './InboundStatsModal';
+import PreflightButton from '../preflight/PreflightButton';
 import type { DBInboundRecord, GeneralAction, InboundListProps, RowAction } from './types';
 import './InboundList.css';
 
@@ -231,7 +232,8 @@ export default function InboundList({
     <Card
       hoverable
       title={
-        <Space>
+        <Space wrap>
+          <PreflightButton isMobile={isMobile} />
           <Button
             type="primary"
             onClick={onAddInbound}

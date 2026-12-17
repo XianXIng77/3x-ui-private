@@ -1,0 +1,10 @@
+# Overlay for the repository's docker-compose.yml, after installing the host socket.
+services:
+  3xui:
+    volumes:
+      - type: bind
+        source: /run/threeui-domain
+        target: /run/threeui-domain
+        read_only: true
+        bind:
+          create_host_path: false

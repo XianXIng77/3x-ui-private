@@ -11,13 +11,16 @@ export function makeTestQueryClient() {
 
 export function renderWithProviders(ui: ReactElement, options?: { queryClient?: QueryClient }) {
   const queryClient = options?.queryClient ?? makeTestQueryClient();
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <AntdRootConfig>
-        <ThemeProvider>{ui}</ThemeProvider>
-      </AntdRootConfig>
-    </QueryClientProvider>,
-  );
+  // Keep the same providers and query cache on Testing Library rerenders.
+  return render(ui, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <AntdRootConfig>{children}</AntdRootConfig>
+        </ThemeProvider>
+      </QueryClientProvider>
+    ),
+  });
 }
 
 export function fieldLabels(): string[] {

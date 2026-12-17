@@ -104,6 +104,32 @@ async function renderCloneLikeEdit(dbInbound: DBInbound) {
 }
 
 describe('InboundFormModal', () => {
+  it('shows red asterisks for the remark and the blank custom share address', () => {
+    renderModal();
+
+    const strategy = screen.getByRole('combobox', { name: 'Share address strategy' });
+    expect(within(strategy).getByRole('option', { selected: true }).textContent).toBe('Custom');
+    const remark = screen.getByRole<HTMLInputElement>('textbox', { name: 'Remark' });
+    const shareAddr = screen.getByRole<HTMLInputElement>('textbox', {
+      name: 'Custom share address',
+    });
+    expect(remark.labels?.[0]?.classList.contains('ant-form-item-required')).toBe(true);
+    expect(shareAddr.labels?.[0]?.classList.contains('ant-form-item-required')).toBe(true);
+    expect(remark.placeholder).toBe('Node name');
+    expect(shareAddr.placeholder).toBe('Node domain');
+    expect(shareAddr.value).toBe('');
+  });
+
+  it('marks the port with an asterisk and defaults to 8443', () => {
+    renderModal();
+    const port = screen.getByRole<HTMLInputElement>('spinbutton', { name: 'Port' });
+    expect(port.value).toBe('8443');
+    expect(port.labels?.[0]?.classList.contains('ant-form-item-required')).toBe(true);
+    fireEvent.change(port, { target: { value: '' } });
+    expect(port.value).toBe('');
+    expect(port.placeholder).toBe('Node port');
+  });
+
   it('field structure differs per protocol (not a vacuous snapshot loop)', async () => {
     renderModal();
     const protocols = listSelectOptions('protocol');
@@ -278,7 +304,7 @@ describe('InboundFormModal', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it('blocks adding TLS without a certificate and directs the user to Security', async () => {
+  it('defaults to the preflight TLS paths and directs the user to Security if cleared', async () => {
     const post = vi.mocked(HttpUtil.post);
     post.mockClear();
     messageError.mockClear();
@@ -287,7 +313,18 @@ describe('InboundFormModal', () => {
     renderModal();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Security' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'TLS' }));
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'TLS' }).checked).toBe(true);
+    for (const [name, placeholder, value] of [
+      ['SNI', 'Node domain', ''],
+      ['Public Key', '/root/cert/current/fullchain.pem', '/root/cert/current/fullchain.pem'],
+      ['Private Key', '/root/cert/current/privkey.pem', '/root/cert/current/privkey.pem'],
+    ]) {
+      const input = screen.getByRole<HTMLInputElement>('textbox', { name });
+      expect(input.labels?.[0]?.classList.contains('ant-form-item-required')).toBe(true);
+      expect(input.placeholder).toBe(placeholder);
+      expect(input.value).toBe(value);
+      if (value) fireEvent.change(input, { target: { value: '' } });
+    }
     fireEvent.click(screen.getByRole('tab', { name: 'Basics' }));
     fireEvent.click(primaryButton());
 

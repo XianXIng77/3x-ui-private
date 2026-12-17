@@ -31,6 +31,14 @@ export interface EndpointParam {
   enum?: readonly (string | number | boolean)[];
 }
 
+const preflightFields: EndpointParam[] = [
+  { name: 'domain', in: 'body (json)', type: 'string' },
+  { name: 'port', in: 'body (json)', type: 'integer' },
+  { name: 'ip', in: 'body (json)', type: 'string' },
+  { name: 'token', in: 'body (json)', type: 'string', desc: 'Cloudflare API token' },
+  { name: 'email', in: 'body (json)', type: 'string', optional: true },
+];
+
 export interface Endpoint {
   method: HttpMethod;
   path: string;
@@ -280,6 +288,47 @@ export const sections: readonly Section[] = [
           'List every inbound owned by the authenticated user, including each inbound’s clientStats traffic counters. settings, streamSettings, and sniffing are returned as nested JSON objects (no escaped strings); legacy callers that send them back as JSON-encoded strings are still accepted on write.',
         responseSchema: 'Inbound',
         responseSchemaArray: true,
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/inbounds/preflight',
+        summary:
+          'List the last 20 host DNS and certificate tasks, newest first, with completed step timestamps.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/inbounds/preflight/preview',
+        summary:
+          'Read the Cloudflare A record and return its digest, previous IP, proxy flag and overwrite requirement.',
+        params: preflightFields,
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/inbounds/preflight/start',
+        summary:
+          'Start the confirmed domain setup on the Linux host and return the updated task list.',
+        params: [
+          ...preflightFields,
+          {
+            name: 'digest',
+            in: 'body (json)',
+            type: 'string',
+            desc: 'Record digest returned by preview',
+          },
+          {
+            name: 'confirmed',
+            in: 'body (json)',
+            type: 'boolean',
+            desc: 'Confirm DNS changes and agree to Let’s Encrypt terms',
+          },
+          {
+            name: 'confirmation',
+            in: 'body (json)',
+            type: 'string',
+            optional: true,
+            desc: 'Retype the full domain for overwrites',
+          },
+        ],
       },
       {
         method: 'POST',

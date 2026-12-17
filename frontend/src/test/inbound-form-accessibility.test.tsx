@@ -67,6 +67,8 @@ describe('Inbound screen-reader interaction', () => {
     const path = screen.getByRole('textbox', { name: 'Path' });
     await user.clear(path);
     await user.type(path, '/accessible');
+    await user.click(screen.getByRole('tab', { name: 'Security' }));
+    expect(screen.getByRole('radio', { name: 'TLS' })).toBeChecked();
     await user.click(screen.getByRole('button', { name: 'Create' }));
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith('/panel/api/inbounds/add', expect.anything()),
@@ -76,9 +78,29 @@ describe('Inbound screen-reader interaction', () => {
     )![1] as Record<string, unknown>;
     expect(JSON.parse(String(payload.streamSettings))).toMatchObject({
       network: 'ws',
-      security: 'none',
+      security: 'tls',
       wsSettings: { path: '/accessible' },
+      tlsSettings: {
+        alpn: ['http/1.1'],
+        certificates: [
+          {
+            certificateFile: '/root/cert/current/fullchain.pem',
+            keyFile: '/root/cert/current/privkey.pem',
+          },
+        ],
+      },
     });
+    expect(JSON.parse(String(payload.settings))).not.toHaveProperty('testseed');
+  });
+
+  it('clears the default TLS when switching to mKCP', async () => {
+    const user = renderInbound();
+    await user.click(screen.getByRole('tab', { name: 'Stream' }));
+    const transport = screen.getByRole('combobox', { name: 'Transmission' });
+    await user.selectOptions(transport, within(transport).getByRole('option', { name: 'mKCP' }));
+    await user.click(screen.getByRole('tab', { name: 'Security' }));
+    expect(screen.getByRole('radio', { name: 'None' })).toBeChecked();
+    expect(screen.queryByLabelText('Public Key')).toBeNull();
   });
 
   it('preserves the disabled protocol in edit mode and exposes a named security group', async () => {

@@ -49,6 +49,7 @@ import { HysteriaStreamSettingsSchema } from '@/schemas/protocols/stream/hysteri
 import {
   createHysteriaTlsSettingsWithDefaultCert,
   createMasqueTlsSettingsWithDefaultCert,
+  createTlsSettingsWithDefaultCert,
 } from '@/lib/xray/inbound-tls-defaults';
 import { MASQUE_DEFAULT_PATH } from '@/schemas/protocols/stream/masque';
 import { NODE_ELIGIBLE_PROTOCOLS } from '@/lib/xray/node-protocols';
@@ -204,15 +205,17 @@ function buildAddModeValues(): InboundFormValues {
     settings,
     streamSettings: {
       network: 'tcp',
-      security: 'none',
+      security: 'tls',
       tcpSettings: TcpStreamSettingsSchema.parse({ header: { type: 'none' } }),
+      tlsSettings: createTlsSettingsWithDefaultCert(),
     },
     sniffing: SniffingSchema.parse({}),
-    port: RandomUtil.randomInteger(10000, 60000),
+    port: 8443,
     listen: '',
     tag: '',
     enable: true,
     trafficReset: 'never',
+    shareAddrStrategy: 'custom',
   });
 }
 
@@ -599,9 +602,16 @@ export default function InboundFormModal({
       } else if (next === Protocols.WIREGUARD || next === Protocols.TUNNEL) {
         setV('streamSettings', { security: 'none' });
       } else {
-        const current = getV('streamSettings') as { network?: string } | undefined;
+        const current = getV('streamSettings') as
+          | { network?: string; security?: string }
+          | undefined;
         if (current?.network === 'hysteria' || current?.network === 'masque' || !current?.network) {
           setV('streamSettings', { network: 'tcp', security: 'none', tcpSettings: {} });
+        } else if (
+          current.security === 'tls' &&
+          !canEnableTls({ protocol: next, streamSettings: current })
+        ) {
+          void onSecurityChange('none');
         }
       }
     });
@@ -715,8 +725,8 @@ export default function InboundFormModal({
         </FormField>
       )}
 
-      <FormField name="remark" label={t('pages.inbounds.remark')}>
-        <Input />
+      <FormField name="remark" label={t('pages.inbounds.remark')} required>
+        <Input placeholder={t('pages.inbounds.form.remarkPlaceholder')} />
       </FormField>
 
       {selectableNodes.length > 0 && isNodeEligible && (
@@ -779,6 +789,7 @@ export default function InboundFormModal({
             <FormField
               name="shareAddr"
               label={t('pages.inbounds.form.shareAddr')}
+              required
               tooltip={t('pages.inbounds.form.shareAddrHelp')}
               rules={{
                 validate: (value) =>
@@ -786,7 +797,7 @@ export default function InboundFormModal({
                   t('pages.inbounds.form.shareAddrHelp'),
               }}
             >
-              <Input placeholder="edge.example.com" />
+              <Input placeholder={t('pages.inbounds.form.shareAddrPlaceholder')} />
             </FormField>
           )}
         </>
@@ -823,9 +834,14 @@ export default function InboundFormModal({
       <FormField
         name="port"
         label={t('pages.inbounds.port')}
+        required
         rules={{ validate: rhfZodValidate(InboundFormBaseSchema.shape.port) }}
       >
-        <InputNumber min={isUdsListen ? 0 : 1} max={65535} />
+        <InputNumber
+          min={isUdsListen ? 0 : 1}
+          max={65535}
+          placeholder={t('pages.inbounds.form.portPlaceholder')}
+        />
       </FormField>
 
       <Form.Item
@@ -998,12 +1014,16 @@ export default function InboundFormModal({
     for (const k of ALL) {
       if (k !== `${next}Settings`) delete cleaned[k];
     }
-    if (next === 'xdrive') {
-      /* The core would read the inbound's TLS as the storage API's client TLS. */
+    // XDRIVE uses TLS on the dial side. Other unsupported transports must also clear listener TLS.
+    if (
+      next === 'xdrive' ||
+      (cleaned.security === 'tls' && !canEnableTls({ protocol, streamSettings: { network: next } }))
+    ) {
       cleaned.security = 'none';
       delete cleaned.tlsSettings;
       delete cleaned.realitySettings;
-    } else {
+    }
+    if (next !== 'xdrive') {
       delete cleaned.address;
       delete cleaned.port;
     }
@@ -1128,6 +1148,7 @@ export default function InboundFormModal({
       >
         <Radio.Group
           aria-labelledby={`${uid}-security-label`}
+          name={`${uid}-security`}
           value={security}
           buttonStyle="solid"
           disabled={!tlsOk}

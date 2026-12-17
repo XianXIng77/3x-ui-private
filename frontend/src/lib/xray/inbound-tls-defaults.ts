@@ -1,10 +1,14 @@
 import { TlsStreamSettingsSchema } from '@/schemas/protocols/security/tls';
 
+const PREFLIGHT_CERTIFICATE_DIRECTORY = '/root/cert/current';
+export const PREFLIGHT_CERTIFICATE_FILE = `${PREFLIGHT_CERTIFICATE_DIRECTORY}/fullchain.pem`;
+export const PREFLIGHT_PRIVATE_KEY_FILE = `${PREFLIGHT_CERTIFICATE_DIRECTORY}/privkey.pem`;
+
 function defaultCertificate(): Record<string, unknown> {
   return {
     useFile: true,
-    certificateFile: '',
-    keyFile: '',
+    certificateFile: PREFLIGHT_CERTIFICATE_FILE,
+    keyFile: PREFLIGHT_PRIVATE_KEY_FILE,
     certificate: [],
     key: [],
     ocspStapling: 0,

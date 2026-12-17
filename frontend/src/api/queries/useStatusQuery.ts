@@ -16,6 +16,17 @@ async function fetchStatus(): Promise<Status> {
   return new Status(validated.obj);
 }
 
+// Read the panel host's address without keeping the dashboard poller running.
+export function useServerIPv4() {
+  return useQuery({
+    queryKey: keys.server.status(),
+    queryFn: fetchStatus,
+    select: (status) => status.publicIP.ipv4,
+    staleTime: 0,
+    retry: false,
+  });
+}
+
 export function useStatusQuery() {
   const query = useQuery({
     queryKey: keys.server.status(),

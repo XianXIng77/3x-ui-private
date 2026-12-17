@@ -7,6 +7,8 @@ import { Controller, useFormContext } from 'react-hook-form';
 import { FormField } from '@/components/form/rhf';
 import { VLESS_AUTH_LABEL_KEYS, type VlessAuthKind } from '@/lib/xray/vless-encryption';
 
+const DEFAULT_VISION_TESTSEED = [900, 500, 900, 256];
+
 interface VlessFieldsProps {
   saving: boolean;
   selectedVlessAuth: string;
@@ -74,27 +76,37 @@ export default function VlessFields({
           label={t('pages.inbounds.form.visionTestseed')}
           extra="Applies only to clients using the xtls-rprx-vision flow; ignored otherwise."
         >
-          <Space.Compact block>
-            {[900, 500, 900, 256].map((def, i) => (
-              <Controller
-                key={i}
-                control={control}
-                name={`settings.testseed.${i}`}
-                defaultValue={def}
-                render={({ field }) => (
-                  <InputNumber
-                    aria-label={`${t('pages.inbounds.form.visionTestseed')} ${i + 1}`}
-                    min={1}
-                    style={{ width: '25%' }}
-                    value={field.value as number}
-                    onChange={field.onChange}
-                    onBlur={field.onBlur}
-                    ref={field.ref}
-                  />
-                )}
-              />
-            ))}
-          </Space.Compact>
+          <Controller
+            control={control}
+            name="settings.testseed"
+            render={({ field }) => {
+              const savedSeed = field.value as (number | null)[] | undefined;
+              const seed = DEFAULT_VISION_TESTSEED.map((fallback, index) => {
+                const value = savedSeed?.[index];
+                return value === undefined ? fallback : value;
+              });
+              return (
+                <Space.Compact block>
+                  {DEFAULT_VISION_TESTSEED.map((_, i) => (
+                    <InputNumber
+                      key={i}
+                      aria-label={`${t('pages.inbounds.form.visionTestseed')} ${i + 1}`}
+                      min={1}
+                      style={{ width: '25%' }}
+                      value={seed[i]}
+                      onChange={(value) => {
+                        const nextSeed = [...seed];
+                        nextSeed[i] = value;
+                        field.onChange(nextSeed);
+                      }}
+                      onBlur={field.onBlur}
+                      ref={i === 0 ? field.ref : undefined}
+                    />
+                  ))}
+                </Space.Compact>
+              );
+            }}
+          />
         </Form.Item>
       )}
     </>

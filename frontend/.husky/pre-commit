@@ -1,1 +1,7 @@
+generated_tls_files="$(git ls-files -- ':(top,icase)cert' ':(top,icase)ssl')" || exit 1
+if [ -n "$generated_tls_files" ]; then
+  printf '%s\n' 'Commit blocked. Remove the generated cert/ or ssl/ files from the Git index.' >&2
+  exit 1
+fi
+
 cd frontend && npx lint-staged
